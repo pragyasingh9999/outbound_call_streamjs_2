@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Custom CCP - Outbound Calls</title>
+    <style>
+        .container {
+            padding: 20px;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        .control-panel {
+            margin-top: 20px;
+        }
+        .status {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #f0f0f0;
+        }
+        button {
+            padding: 8px 16px;
+            margin: 5px;
+        }
+        input {
+            padding: 8px;
+            width: 200px;
+            margin: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Custom Outbound CCP</h2>
+        
+        <!-- Hidden CCP container (required for Streams API) -->
+        <div id="containerDiv" style="display: none;"></div>
+
+        <!-- Custom Interface -->
+        <div class="control-panel">
+            <input type="text" id="phoneNumber" placeholder="Enter phone number">
+            <button id="startCall">Start Call</button>
+            <button id="endCall">End Call</button>
+            <div id="agentStatus" class="status">Agent Status: </div>
+            <div id="callStatus" class="status">Call Status: </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/amazon-connect-streams/release/connect-streams-min.js"></script>
+    <script>
+        // Initialize the CCP
+        connect.core.initCCP(document.getElementById("containerDiv"), {
+            ccpUrl: "https://levi-ackerman10.my.connect.aws/ccp-v2", // Replace with your Connect instance URL
+            loginPopup: true,
+            region: "us-east-1" // Replace with your region
+        });
+
+        // Get DOM elements
+        const phoneNumberInput = document.getElementById("phoneNumber");
+        const startCallButton = document.getElementById("startCall");
+        const endCallButton = document.getElementById("endCall");
+        const agentStatusDiv = document.getElementById("agentStatus");
+        const callStatusDiv = document.getElementById("callStatus");
+
+        // Initialize agent and contact
+        let currentContact = null;
+
+        // Subscribe to agent status changes
+        connect.agent(function(agent) {
+            agent.onStateChange(function(agentStateChange) {
+                agentStatusDiv.textContent = "Agent Status: " + agentStateChange.newState;
+            });
+        });
+
+        // Subscribe to contact events
+        connect.contact(function(contact) {
+            currentContact = contact;
+            
+            contact.onConnecting(function() {
+                callStatusDiv.textContent = "Call Status: Connecting";
+            });
+
+            contact.onConnected(function() {
+                callStatusDiv.textContent = "Call Status: Connected";
+            });
+
+            contact.onEnded(function() {
+                callStatusDiv.textContent = "Call Status: Ended";
+                currentContact = null;
+            });
+        });
+
+        // Start call button handler
+        startCallButton.addEventListener("click", function() {
+            const phoneNumber = phoneNumberInput.value.trim();
+            if (!phoneNumber) {
+                alert("Please enter a phone number");
+                return;
+            }
+
+            // Get the agent instance
+            const agent = new connect.Agent();
+            
+            // Create endpoint
+            const endpoint = connect.Endpoint.byPhoneNumber(phoneNumber);
+
+            // Initiate outbound call
+            agent.connect(endpoint, {
+                success: function() {
+                    console.log("Outbound call initiated successfully");
+                },
+                failure: function(err) {
+                    console.error("Failed to initiate outbound call:", err);
+                    alert("Failed to initiate call: " + err.message);
+                }
+            });
+        });
+
+        // End call button handler
+        endCallButton.addEventListener("click", function() {
+            if (currentContact) {
+                currentContact.destroy({
+                    success: function() {
+                        console.log("Call ended successfully");
+                    },
+                    failure: function(err) {
+                        console.error("Failed to end call:", err);
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
